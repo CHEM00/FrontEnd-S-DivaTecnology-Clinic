@@ -1869,42 +1869,6 @@ try {
                 });
             }
 
-            // Edit Mode Elements
-            const editAppointmentBtn =
-                document.getElementById("editAppointmentBtn");
-            const viewModeContainer =
-                document.getElementById("viewModeContainer");
-            const editModeContainer =
-                document.getElementById("editModeContainer");
-            const editDateInput = document.getElementById(
-                "editDateInput",
-            ) as HTMLInputElement;
-            const editTimeInput = document.getElementById(
-                "editTimeInput",
-            ) as HTMLInputElement;
-            const editServiceInput = document.getElementById(
-                "editServiceInput",
-            ) as HTMLSelectElement;
-            const cancelEditBtn = document.getElementById("cancelEditBtn");
-            const saveEditBtn = document.getElementById(
-                "saveEditBtn",
-            ) as HTMLButtonElement;
-
-            // Edit Mode Logic (REPLACED by Full Modal)
-            if (editAppointmentBtn) {
-                editAppointmentBtn.addEventListener("click", () => {
-                    if (!currentAppointment) return;
-                    iniciarEdicion(currentAppointment);
-                    // Close Details Modal (Optional, but usually better UX to switch)
-                    // The `iniciarEdicion` will open the top modal.
-                    // We might want to close the details modal.
-                    // Let's assume user wants to switch context.
-                    // But maybe allow viewing details while editing?
-                    // No, modals overlap. Close details.
-                    closeModalBtn?.click();
-                });
-            }
-
             // --- Toggle Consent Section Listener ---
             const toggleConsentBtn =
                 document.getElementById("toggleConsentBtn");
@@ -1936,76 +1900,6 @@ try {
 
                         // Update Button UI
                         toggleConsentBtn.innerHTML = `<span>Mostrar</span><i class="fa-solid fa-chevron-down"></i>`;
-                    }
-                });
-            }
-
-            if (cancelEditBtn) {
-                cancelEditBtn.addEventListener("click", () => {
-                    viewModeContainer?.classList.remove("hidden");
-                    editModeContainer?.classList.add("hidden");
-                    editAppointmentBtn?.classList.remove("hidden");
-                });
-            }
-
-            if (saveEditBtn) {
-                saveEditBtn.addEventListener("click", async () => {
-                    if (!currentAppointment) return;
-
-                    const newDate = editDateInput?.value;
-                    const newTime = editTimeInput?.value;
-                    const newService = editServiceInput?.value;
-
-                    if (!newDate || !newTime || !newService) {
-                        alert("Por favor complete todos los campos");
-                        return;
-                    }
-
-                    const originalBtnText = saveEditBtn.innerHTML;
-                    saveEditBtn.disabled = true;
-                    saveEditBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`;
-
-                    const headers = { "Content-Type": "application/json" };
-
-                    try {
-                        // Using PATCH to maintain consistency with status update if possible, or PUT.
-                        // Assuming PATCH /api/v1/Citas/${id} handles these fields.
-                        const res = await fetch(
-                            `/api/v1/Citas/${currentAppointment.idappointment || currentAppointment.id}`,
-                            {
-                                method: "PATCH",
-                                headers,
-                                body: JSON.stringify({
-                                    date: newDate,
-                                    inithour: newTime,
-                                    idservice: newService,
-                                    // We might need to send other fields to avoid erasing them if the backend expects full object.
-                                    // But typically PATCH is partial.
-                                    // Also 'status' might be needed if the backend checks it.
-                                }),
-                            },
-                        );
-
-                        if (res.ok) {
-                            viewModeContainer?.classList.remove("hidden");
-                            editModeContainer?.classList.add("hidden");
-                            editAppointmentBtn?.classList.remove("hidden");
-
-                            // Refresh
-                            if (dateInput) fetchAppointments(dateInput.value);
-                            closeModalBtn?.click(); // Or just close
-                        } else {
-                            const err = await res.json();
-                            alert(
-                                `Error: ${err.message || "No se pudo actualizar"}`,
-                            );
-                        }
-                    } catch (error) {
-                        console.error(error);
-                        alert("Error de conexión");
-                    } finally {
-                        saveEditBtn.disabled = false;
-                        saveEditBtn.innerHTML = originalBtnText;
                     }
                 });
             }
@@ -2380,13 +2274,6 @@ try {
             async function openModal(app: Appointment) {
                 currentAppointment = app;
 
-                // Reset View Mode
-                const viewMode = document.getElementById("viewModeContainer");
-                const editMode = document.getElementById("editModeContainer");
-                const editBtn = document.getElementById("editAppointmentBtn");
-                viewMode?.classList.remove("hidden");
-                editMode?.classList.add("hidden");
-                editBtn?.classList.remove("hidden");
 
                 // Fetch Patient Details
                 // Reset first
