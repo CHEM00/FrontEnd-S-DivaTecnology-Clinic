@@ -10,6 +10,7 @@ import MovimientosDelDia from "../components/admin/MovimientosDelDia.astro";
 import { ROLE } from "../utils/roles";
 import type { PaymentType } from "../utils/payments";
 import { SERVER_BACKEND_URL } from "../config";
+import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
 const today = new Date().toISOString().split("T")[0];
 const backendUrl = SERVER_BACKEND_URL;
 const token = Astro.cookies.get("auth_token")?.value;
@@ -723,7 +724,7 @@ try {
 						for="checkHorarioExtendido"
 						class="text-xs font-bold text-[#2F5D50] select-none cursor-pointer"
 					>
-						Habilitar horario extendido (01:00 - 23:00)
+						Habilitar horario extendido ({formatearRangoHoras(HORARIO_EXTENDIDO.inicio, HORARIO_EXTENDIDO.fin)})
 					</label>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
@@ -1523,17 +1524,6 @@ try {
 					e.preventDefault();
 
 					if (formAgregar.dataset.submitting === "true") return;
-					formAgregar.dataset.submitting = "true";
-
-					const submitBtnCita = document.querySelector(
-						'button[type="submit"][form="formAgregarCita"]',
-					);
-					const originalBtnText = submitBtnCita?.textContent?.trim();
-					if (submitBtnCita) {
-						submitBtnCita.disabled = true;
-						submitBtnCita.innerHTML =
-							'<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
-					}
 
 					const isEdit = formAgregar.dataset.mode === "edit";
 					const editId = formAgregar.dataset.editId;
@@ -1560,6 +1550,9 @@ try {
 						document.getElementById("agregarIdPackage").value;
 					const usePackage =
 						document.getElementById("usePackageCheckbox")?.checked;
+					const horarioExtendido = document.getElementById(
+						"checkHorarioExtendido",
+					)?.checked;
 
 					if (!idpatient || !currentday || !inithour || !status) {
 						alert("Complete los campos obligatorios");
@@ -1599,14 +1592,12 @@ try {
 
 					if (!finalPhysioId) {
 						alert(
-							"Error: No se puede agendar. Por favor selecciona un fisioterapeuta manualmente o verifica que la hora tenga cupo.",
+							horarioExtendido
+								? "En horario extendido debes seleccionar el fisioterapeuta."
+								: "Error: No se puede agendar. Por favor selecciona un fisioterapeuta manualmente o verifica que la hora tenga cupo.",
 						);
 						return;
 					}
-					// If still no physio in Admin, it might represent "Any" or backend handles it,
-					// or we should alert. Admin allows manual selection, so if they leave it blank
-					// and no random slot, maybe we send null? Backend likely requires it.
-					// But we proceed as is.
 
 					const payload = {
 						idpatient,
@@ -1618,10 +1609,22 @@ try {
 						reason,
 						// idservice is handled separately in PATCH, do not include in main payload
 					};
+					if (horarioExtendido) payload.extendedHours = true;
 
 					// Preserve package link for package appointments during edit
 					if (isEdit && formAgregar.dataset.idpatientpackage) {
 						payload.idpatientpackage = Number(formAgregar.dataset.idpatientpackage);
+					}
+
+					formAgregar.dataset.submitting = "true";
+					const submitBtnCita = document.querySelector(
+						'button[type="submit"][form="formAgregarCita"]',
+					);
+					const originalBtnText = submitBtnCita?.textContent?.trim();
+					if (submitBtnCita) {
+						submitBtnCita.disabled = true;
+						submitBtnCita.innerHTML =
+							'<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
 					}
 
 					try {
@@ -1635,8 +1638,12 @@ try {
 								body: JSON.stringify(payload),
 							});
 
-							if (!res.ok)
-								throw new Error("Error al actualizar cita");
+							if (!res.ok) {
+								const err = await res.json().catch(() => ({}));
+								throw new Error(
+									err.error || "Error al actualizar cita",
+								);
+							}
 							citaId = editId;
 
 							// Update Service if changed
@@ -1750,10 +1757,8 @@ try {
 							});
 
 							if (!res.ok) {
-								const errText = await res.text();
-								throw new Error(
-									errText || "Error al crear cita",
-								);
+								const err = await res.json().catch(() => ({}));
+								throw new Error(err.error || "Error al crear cita");
 							}
 
 							const data = await res.json();
@@ -2186,19 +2191,17 @@ try {
 					"checkHorarioExtendido",
 				);
 				if (checkExtendido && checkExtendido.checked) {
+					latestSlots = [];
 					agendaHour.innerHTML =
 						'<option value="">Seleccionar hora</option>';
 					agendaHour.disabled = false;
 
-					for (let i = 1; i <= 23; i++) {
-						const h = String(i).padStart(2, "0");
-						const t1 = `${h}:00`;
-
-						const opt1 = document.createElement("option");
-						opt1.value = t1;
-						opt1.textContent = t1;
-						agendaHour.appendChild(opt1);
-					}
+					window.horasHorarioExtendido().forEach((hora) => {
+						const opt = document.createElement("option");
+						opt.value = hora;
+						opt.textContent = window.formatearHora(hora);
+						agendaHour.appendChild(opt);
+					});
 					if (selectedTime) agendaHour.value = selectedTime;
 					return;
 				}

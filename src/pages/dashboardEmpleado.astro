@@ -15,6 +15,7 @@ if (!currentUser) {
 
 const userName = `${currentUser.firstname} ${currentUser.lastname}`;
 import { SERVER_BACKEND_URL } from "../config";
+import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
 const userId = currentUser.id;
 
 const backendUrl = SERVER_BACKEND_URL;
@@ -1599,6 +1600,18 @@ try {
                         return;
                     }
 
+                    const horarioExtendido = (
+                        document.getElementById(
+                            "checkHorarioExtendido",
+                        ) as HTMLInputElement | null
+                    )?.checked;
+                    if (horarioExtendido && !idemployed) {
+                        alert(
+                            "En horario extendido debes seleccionar el fisioterapeuta.",
+                        );
+                        return;
+                    }
+
                     if (formAgregarCita.dataset.submitting === "true") return;
                     formAgregarCita.dataset.submitting = "true";
                     const submitBtn = (document.querySelector(
@@ -1645,6 +1658,7 @@ try {
                             idpatient,
                             idemployed: finalPhysioId || null,
                         };
+                        if (horarioExtendido) payload.extendedHours = true;
 
                         // Logic: Consume Existing Package Session
                         const usePackageCheckbox = document.getElementById(
@@ -1851,9 +1865,8 @@ try {
                                 );
                             }
                         } else {
-                            const err = await res.text();
-                            console.error(err);
-                            alert("Error al procesar la cita");
+                            const err = await res.json().catch(() => ({}));
+                            alert(err.error || "Error al procesar la cita");
                         }
                     } catch (error) {
                         console.error(error);
@@ -4898,19 +4911,17 @@ try {
                 ) as HTMLInputElement;
 
                 if (checkExtendido && checkExtendido.checked) {
+                    latestSlots = [];
                     agendaHour.innerHTML =
                         '<option value="">Seleccionar hora</option>';
                     agendaHour.disabled = false;
 
-                    for (let i = 1; i <= 23; i++) {
-                        const h = String(i).padStart(2, "0");
-                        const t1 = `${h}:00`;
-
-                        const opt1 = document.createElement("option");
-                        opt1.value = t1;
-                        opt1.textContent = t1;
-                        agendaHour.appendChild(opt1);
-                    }
+                    window.horasHorarioExtendido().forEach((hora) => {
+                        const opt = document.createElement("option");
+                        opt.value = hora;
+                        opt.textContent = window.formatearHora(hora);
+                        agendaHour.appendChild(opt);
+                    });
                     return;
                 }
 
@@ -5416,7 +5427,7 @@ try {
                             for="checkHorarioExtendido"
                             class="text-xs font-bold text-[#2F5D50] select-none cursor-pointer"
                         >
-                            Habilitar horario extendido (01:00 - 23:00)
+                            Habilitar horario extendido ({formatearRangoHoras(HORARIO_EXTENDIDO.inicio, HORARIO_EXTENDIDO.fin)})
                         </label>
                     </div>
                     <div class="grid grid-cols-2 gap-4">

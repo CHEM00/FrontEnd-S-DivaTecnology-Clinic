@@ -9,6 +9,7 @@ declare global {
         formatearRangoHoras: (inicio?: string | null, fin?: string | null) => string;
         escribirHoraCampo: (campo: HTMLInputElement | HTMLSelectElement | null, hora24?: string | null) => void;
         leerHoraCampo: (campo: HTMLInputElement | HTMLSelectElement | null) => string;
+        horasHorarioExtendido: () => string[];
     }
 
     interface Paciente {

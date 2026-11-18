@@ -11,20 +11,24 @@ import "../styles/global.css";
 
 import SpeedDial from "../components/SpeedDial.astro";
 import {
+	HORARIO_EXTENDIDO,
 	formatearHora,
 	formatearRangoHoras,
 	escribirHoraCampo,
 	leerHoraCampo,
+	horasHorarioExtendido,
 } from "../utils/hora";
 
-const helpersHora = Object.entries({
-	formatearHora,
-	formatearRangoHoras,
-	escribirHoraCampo,
-	leerHoraCampo,
-})
-	.map(([nombre, fn]) => `window.${nombre} = ${fn.toString()};`)
-	.join("\n");
+const helpersHora = [
+	`window.HORARIO_EXTENDIDO = ${JSON.stringify(HORARIO_EXTENDIDO)};`,
+	...Object.entries({
+		formatearHora,
+		formatearRangoHoras,
+		escribirHoraCampo,
+		leerHoraCampo,
+		horasHorarioExtendido,
+	}).map(([nombre, fn]) => `window.${nombre} = ${fn.toString()};`),
+].join("\n");
 ---
 
 <!doctype html>

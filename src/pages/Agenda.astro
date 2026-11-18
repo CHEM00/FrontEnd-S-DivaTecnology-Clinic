@@ -18,6 +18,7 @@ interface Paquete {
 }
 
 import { SERVER_BACKEND_URL } from "../config";
+import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
 
 const backendUrl = SERVER_BACKEND_URL;
 const token = Astro.cookies.get("auth_token")?.value;
@@ -348,7 +349,7 @@ try {
                         for="checkHorarioExtendido"
                         class="text-xs font-bold text-[#2F5D50] select-none cursor-pointer"
                     >
-                        Habilitar horario extendido (01:00 - 23:00)
+                        Habilitar horario extendido ({formatearRangoHoras(HORARIO_EXTENDIDO.inicio, HORARIO_EXTENDIDO.fin)})
                     </label>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -1228,22 +1229,17 @@ try {
                 )?.checked;
 
                 if (extended && horaInicioSelect) {
-                    // ... (Logic for extended hours remains same, skipped for brevity but would be here)
                     horaInicioSelect.innerHTML =
                         '<option value="">Seleccionar hora</option>';
                     horaInicioSelect.disabled = false;
 
-                    for (let i = 1; i <= 23; i++) {
-                        const h = String(i).padStart(2, "0");
-                        const time = `${h}:00`;
+                    window.horasHorarioExtendido().forEach((hora) => {
                         const option = document.createElement("option");
-                        option.value = time;
-                        option.textContent = time;
+                        option.value = hora;
+                        option.textContent = window.formatearHora(hora);
                         horaInicioSelect.appendChild(option);
-                    }
-                    if (selectedTime) {
-                        /* ... edit mode restore ... */
-                    }
+                    });
+                    if (selectedTime) horaInicioSelect.value = selectedTime;
                     return;
                 }
 
@@ -2184,6 +2180,19 @@ try {
                         alert("Por favor seleccione hora de inicio y fin");
                         return;
                     }
+
+                    const horarioExtendido = (
+                        document.getElementById(
+                            "checkHorarioExtendido",
+                        ) as HTMLInputElement | null
+                    )?.checked;
+                    if (horarioExtendido && !data.idemployed) {
+                        alert(
+                            "En horario extendido debes seleccionar el fisioterapeuta.",
+                        );
+                        return;
+                    }
+                    if (horarioExtendido) data.extendedHours = true;
 
                     // Fix: Mandatory Date Validation
                     if (!data.currentday) {
