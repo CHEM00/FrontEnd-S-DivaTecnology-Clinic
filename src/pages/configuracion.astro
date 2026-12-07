@@ -3,6 +3,7 @@ export const prerender = false;
 import NavBar from "../components/NavBar.astro";
 import Layout from "../layouts/Layout.astro";
 import TopTag from "../components/TopTag.astro";
+import { formatearMinutos } from "../utils/duracion";
 
 let clinicData = {};
 let scheduleData = [];
@@ -54,6 +55,54 @@ const weekDays = [1, 2, 3, 4, 5, 6, 0].map((day) => ({
 }));
 
 const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
+
+// --- Agenda en línea (enlace público de citas) ---
+// La API solo la entrega al Administrador; los rangos válidos vienen en `limits`.
+let agendaEnLinea = null;
+let agendaEnLineaAviso = "";
+try {
+    // @ts-ignore
+    const res = await fetch(`${backendUrl}/api/v1/AgendaEnLinea/configuracion`, { headers, agent });
+    if (res.ok) {
+        const cuerpo = await res.json();
+        // Sin `limits` es una API anterior a esta pantalla: se avisa en vez de romper la página.
+        if (cuerpo?.settings && cuerpo?.limits) agendaEnLinea = cuerpo;
+        else agendaEnLineaAviso = "La API todavía no tiene la versión de la agenda en línea. Despliega el backend primero.";
+    } else if (res.status === 403) {
+        agendaEnLineaAviso = "Solo un administrador puede ver y cambiar la agenda en línea.";
+    } else {
+        const err = await res.json().catch(() => ({}));
+        agendaEnLineaAviso = err.error || "No se pudo cargar la configuración de la agenda en línea.";
+    }
+} catch (error) {
+    console.error("Error fetching online booking configuration:", error);
+    agendaEnLineaAviso = "No se pudo conectar para cargar la agenda en línea.";
+}
+
+// Opciones que ofrece la pantalla (en minutos). Se filtran con los límites de la API y
+// se agrega el valor guardado si no es uno de ellos, para no perderlo al abrir la página.
+const OPCIONES_ANTICIPACION_MIN = [0, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320];
+const OPCIONES_LIMITE_CAMBIO_MIN = [0, 60, 120, 180, 360, 720, 1440, 2880];
+
+const opcionesMinutos = (presets, actual, rango, etiquetaCero) =>
+    [...new Set([...presets.filter((v) => v >= rango.min && v <= rango.max), actual])]
+        .sort((a, b) => a - b)
+        .map((valor) => ({ valor, etiqueta: valor === 0 ? etiquetaCero : formatearMinutos(valor) }));
+
+const reglas = agendaEnLinea?.settings;
+const limites = agendaEnLinea?.limits;
+const opcionesAnticipacion = reglas
+    ? opcionesMinutos(OPCIONES_ANTICIPACION_MIN, reglas.min_notice_minutes, limites.min_notice_minutes, "Sin anticipación")
+    : [];
+const opcionesLimiteCambio = reglas
+    ? opcionesMinutos(OPCIONES_LIMITE_CAMBIO_MIN, reglas.change_deadline_minutes, limites.change_deadline_minutes, "Hasta que empiece la cita")
+    : [];
+
+// Interruptor accesible (checkbox con role="switch") con área táctil de 44 px.
+const claseInterruptor =
+    "relative shrink-0 w-11 h-6 rounded-full bg-gray-300 transition-colors peer-checked:bg-[#2F5D50] peer-disabled:opacity-40 peer-focus-visible:ring-2 peer-focus-visible:ring-[#2F5D50]/40 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5";
+const claseCampo =
+    "glass-input w-full px-4 py-3 rounded-xl focus:ring-2 focus:ring-[#2F5D50]/20 outline-none transition-all";
 ---
 
 <Layout title="Configuración">
@@ -78,7 +127,7 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
             />
 
             <main
-                class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 scrollbar-thin scrollbar-thumb-[#2F5D50]/20 scrollbar-track-transparent relative z-10"
+                class="flex-1 overflow-y-auto scroll-smooth p-4 sm:p-6 lg:p-8 scrollbar-thin scrollbar-thumb-[#2F5D50]/20 scrollbar-track-transparent relative z-10"
             >
                 <div class="flex flex-col lg:flex-row gap-8">
                     <!-- Menú lateral -->
@@ -88,18 +137,29 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
                         <h3 class="text-lg font-bold text-[#2F5D50] mb-4 px-2">
                             Menú
                         </h3>
-                        <ul class="space-y-2">
-                            <li
-                                class="p-3 bg-[#2F5D50]/10 text-[#2F5D50] font-bold rounded-xl cursor-pointer border border-[#2F5D50]/20 flex items-center transition-all"
-                            >
-                                <div
-                                    class="w-8 h-8 rounded-lg bg-[#2F5D50]/20 flex items-center justify-center mr-3"
-                                >
-                                    <i class="fas fa-building"></i>
-                                </div>
-                                Información de la Clínica
-                            </li>
-                        </ul>
+                        <nav aria-label="Secciones de configuración">
+                            <ul class="space-y-2">
+                                {
+                                    [
+                                        { href: "#clinica", icono: "fa-building", texto: "Información de la Clínica" },
+                                        { href: "#horarios", icono: "fa-clock", texto: "Horarios de Atención" },
+                                        { href: "#agenda-en-linea", icono: "fa-calendar-check", texto: "Agenda en línea" },
+                                    ].map((item) => (
+                                        <li>
+                                            <a
+                                                href={item.href}
+                                                class="p-3 min-h-[44px] text-[#2F5D50] font-bold rounded-xl border border-transparent hover:bg-[#2F5D50]/10 hover:border-[#2F5D50]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D50]/40 flex items-center transition-all"
+                                            >
+                                                <span class="w-8 h-8 rounded-lg bg-[#2F5D50]/20 flex items-center justify-center mr-3" aria-hidden="true">
+                                                    <i class={`fas ${item.icono}`}></i>
+                                                </span>
+                                                {item.texto}
+                                            </a>
+                                        </li>
+                                    ))
+                                }
+                            </ul>
+                        </nav>
                     </div>
 
                     <!-- Panel de configuración -->
@@ -108,7 +168,8 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
                     >
                         <!-- Información de la Clínica -->
                         <div
-                            class="glass-panel rounded-3xl p-8 border border-white/40 shadow-xl relative overflow-hidden"
+                            id="clinica"
+                            class="glass-panel rounded-3xl p-8 border border-white/40 shadow-xl relative overflow-hidden scroll-mt-4"
                         >
                             <div
                                 class="absolute top-0 right-0 p-8 opacity-5 pointer-events-none"
@@ -220,7 +281,8 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
 
                         <!-- Configuración de Horarios -->
                         <div
-                            class="glass-panel rounded-3xl p-8 border border-white/40 shadow-xl relative overflow-hidden"
+                            id="horarios"
+                            class="glass-panel rounded-3xl p-8 border border-white/40 shadow-xl relative overflow-hidden scroll-mt-4"
                         >
                             <div
                                 class="absolute top-0 right-0 p-8 opacity-5 pointer-events-none"
@@ -327,6 +389,239 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
                             </div>
                         </div>
 
+                        <!-- Agenda en línea (enlace público de citas) -->
+                        <section
+                            id="agenda-en-linea"
+                            aria-labelledby="agendaEnLineaTitulo"
+                            class="glass-panel rounded-3xl p-6 sm:p-8 border border-white/40 shadow-xl relative overflow-hidden scroll-mt-4"
+                        >
+                            <div class="absolute top-0 right-0 p-8 opacity-5 pointer-events-none" aria-hidden="true">
+                                <i class="fas fa-calendar-check text-9xl text-[#2F5D50]"></i>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-6 border-b border-[#2F5D50]/10 pb-4 gap-3">
+                                <h2 id="agendaEnLineaTitulo" class="text-xl font-bold text-[#2F5D50] flex items-center gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-[#2F5D50]/10 flex items-center justify-center" aria-hidden="true">
+                                        <i class="fas fa-calendar-check"></i>
+                                    </span>
+                                    Agenda en línea
+                                </h2>
+                                {reglas && (
+                                    <p
+                                        id="estadoEnlace"
+                                        data-encendido={String(reglas.is_enabled)}
+                                        class="self-start sm:self-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold"
+                                    ></p>
+                                )}
+                            </div>
+
+                            <p class="text-sm text-gray-600 mb-6 max-w-3xl relative z-10">
+                                Reglas del enlace <strong>jesstherapy.cloud/agendar</strong>, donde los pacientes agendan,
+                                confirman, mueven o cancelan sus citas sin llamar a la clínica.
+                            </p>
+
+                            {!reglas ? (
+                                <p class="relative z-10 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-start gap-3">
+                                    <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+                                    <span>{agendaEnLineaAviso}</span>
+                                </p>
+                            ) : (
+                                <div class="space-y-10 relative z-10">
+                                    <form id="formAgendaEnLinea" class="space-y-6">
+                                        <label class="flex items-center justify-between gap-4 p-5 rounded-2xl bg-white/50 border border-white/60 cursor-pointer">
+                                            <span>
+                                                <span class="block font-bold text-gray-800">Enlace de citas</span>
+                                                <span class="block text-sm text-gray-600 mt-1">
+                                                    Apágalo si detectas abuso o una falla: los pacientes verán un aviso para
+                                                    escribir por WhatsApp.
+                                                </span>
+                                            </span>
+                                            <span class="flex items-center gap-3 min-h-[44px]">
+                                                <span id="textoInterruptorEnlace" class="text-sm font-semibold text-gray-700 w-20 text-right"></span>
+                                                <input type="checkbox" role="switch" name="is_enabled" class="peer sr-only" checked={reglas.is_enabled} />
+                                                <span class={claseInterruptor} aria-hidden="true"></span>
+                                            </span>
+                                        </label>
+
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <div class="space-y-2">
+                                                <label for="anticipacionMinima" class="block text-sm font-bold text-gray-700 ml-1">Anticipación mínima</label>
+                                                <select id="anticipacionMinima" name="min_notice_minutes" class={claseCampo} aria-describedby="ayudaAnticipacion">
+                                                    {opcionesAnticipacion.map((o) => (
+                                                        <option value={o.valor} selected={o.valor === reglas.min_notice_minutes}>{o.etiqueta}</option>
+                                                    ))}
+                                                </select>
+                                                <p id="ayudaAnticipacion" class="text-xs text-gray-500 ml-1">Tiempo mínimo entre que el paciente agenda y el inicio de la cita.</p>
+                                            </div>
+
+                                            <div class="space-y-2">
+                                                <label for="diasAdelante" class="block text-sm font-bold text-gray-700 ml-1">Días hacia adelante</label>
+                                                <input
+                                                    id="diasAdelante"
+                                                    name="max_days_ahead"
+                                                    type="number"
+                                                    inputmode="numeric"
+                                                    required
+                                                    min={limites.max_days_ahead.min}
+                                                    max={limites.max_days_ahead.max}
+                                                    value={reglas.max_days_ahead}
+                                                    class={claseCampo}
+                                                    aria-describedby="ayudaDias"
+                                                />
+                                                <p id="ayudaDias" class="text-xs text-gray-500 ml-1">
+                                                    Hasta cuántos días después de hoy se puede agendar (máximo {limites.max_days_ahead.max}).
+                                                </p>
+                                            </div>
+
+                                            <div class="space-y-2">
+                                                <label for="limiteCambio" class="block text-sm font-bold text-gray-700 ml-1">Límite para cancelar o mover</label>
+                                                <select id="limiteCambio" name="change_deadline_minutes" class={claseCampo} aria-describedby="ayudaLimiteCambio">
+                                                    {opcionesLimiteCambio.map((o) => (
+                                                        <option value={o.valor} selected={o.valor === reglas.change_deadline_minutes}>{o.etiqueta}</option>
+                                                    ))}
+                                                </select>
+                                                <p id="ayudaLimiteCambio" class="text-xs text-gray-500 ml-1">Pasado este límite, el paciente debe comunicarse con la clínica.</p>
+                                            </div>
+
+                                            <div class="space-y-2">
+                                                <label for="maxCitasFuturas" class="block text-sm font-bold text-gray-700 ml-1">Citas futuras por paciente</label>
+                                                <input
+                                                    id="maxCitasFuturas"
+                                                    name="max_future_appointments"
+                                                    type="number"
+                                                    inputmode="numeric"
+                                                    required
+                                                    min={limites.max_future_appointments.min}
+                                                    max={limites.max_future_appointments.max}
+                                                    value={reglas.max_future_appointments}
+                                                    class={claseCampo}
+                                                    aria-describedby="ayudaMaxCitas"
+                                                />
+                                                <p id="ayudaMaxCitas" class="text-xs text-gray-500 ml-1">Máximo de citas pendientes que un paciente puede tener agendadas en línea.</p>
+                                            </div>
+
+                                            <div class="space-y-2">
+                                                <label for="minutosApartado" class="block text-sm font-bold text-gray-700 ml-1">Minutos de apartado</label>
+                                                <input
+                                                    id="minutosApartado"
+                                                    name="hold_minutes"
+                                                    type="number"
+                                                    inputmode="numeric"
+                                                    required
+                                                    min={limites.hold_minutes.min}
+                                                    max={limites.hold_minutes.max}
+                                                    value={reglas.hold_minutes}
+                                                    class={claseCampo}
+                                                    aria-describedby="ayudaApartado"
+                                                />
+                                                <p id="ayudaApartado" class="text-xs text-gray-500 ml-1">
+                                                    Tiempo que se reserva una hora mientras el paciente termina; nadie más puede tomarla.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="p-4 rounded-2xl bg-[#2F5D50]/5 border border-[#2F5D50]/10 flex items-start gap-3">
+                                            <i class="fas fa-user mt-1 text-[#2F5D50]" aria-hidden="true"></i>
+                                            <p class="text-sm text-gray-700">
+                                                <strong class="text-[#2F5D50]">Así funciona para el paciente: </strong>
+                                                <span id="resumenAgendaEnLinea" aria-live="polite"></span>
+                                            </p>
+                                        </div>
+
+                                        <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                                            <p class="text-xs text-gray-500">
+                                                Última modificación:
+                                                <time id="fechaModificacionReglas" datetime={reglas.updated_at}></time>
+                                                <span id="autorModificacionReglas">{reglas.updated_by_name ? ` · ${reglas.updated_by_name}` : ""}</span>
+                                            </p>
+                                            <div class="flex items-center gap-3 self-end">
+                                                <span id="pendienteReglas" class="hidden text-xs font-semibold text-amber-700">Cambios sin guardar</span>
+                                                <button
+                                                    type="submit"
+                                                    id="btnGuardarReglas"
+                                                    disabled
+                                                    class="glass-button min-h-[44px] px-5 py-2 rounded-xl flex items-center gap-2 text-white bg-[#2F5D50] hover:bg-[#234D20] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg"
+                                                >
+                                                    <i class="fa-solid fa-save" aria-hidden="true"></i>
+                                                    <span class="font-semibold text-sm">Guardar reglas</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+
+                                    <div>
+                                        <h3 class="text-lg font-bold text-[#2F5D50] mb-1">Servicios</h3>
+                                        <p class="text-sm text-gray-600 mb-4 max-w-3xl">
+                                            Apaga los que no deben agendarse en línea (por ejemplo, las promociones para 2 personas)
+                                            y marca los que puede pedir un paciente nuevo. Sin edad mínima, cualquier paciente puede agendarlo.
+                                        </p>
+                                        <ul id="listaServicios" class="space-y-3">
+                                            {agendaEnLinea.services.map((s) => (
+                                                <li
+                                                    data-servicio={s.idservice}
+                                                    data-nombre={s.name}
+                                                    class="p-4 rounded-2xl bg-white/50 border border-white/60 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto_11rem] md:items-center md:gap-6"
+                                                >
+                                                    <span class="font-bold text-gray-800">{s.name}</span>
+                                                    <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            role="switch"
+                                                            name="bookable_online"
+                                                            class="peer sr-only"
+                                                            checked={s.bookable_online}
+                                                            aria-label={`${s.name}: se agenda en línea`}
+                                                        />
+                                                        <span class={claseInterruptor} aria-hidden="true"></span>
+                                                        <span class="text-sm text-gray-700">En línea</span>
+                                                    </label>
+                                                    <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            role="switch"
+                                                            name="for_new_patients"
+                                                            class="peer sr-only"
+                                                            checked={s.for_new_patients}
+                                                            aria-label={`${s.name}: disponible para pacientes nuevos`}
+                                                        />
+                                                        <span class={claseInterruptor} aria-hidden="true"></span>
+                                                        <span class="text-sm text-gray-700">Pacientes nuevos</span>
+                                                    </label>
+                                                    <label class="flex items-center gap-2">
+                                                        <span class="text-sm text-gray-700 whitespace-nowrap">Edad mín.</span>
+                                                        <input
+                                                            type="number"
+                                                            inputmode="numeric"
+                                                            name="min_age_years"
+                                                            min={limites.min_age_years.min}
+                                                            max={limites.min_age_years.max}
+                                                            value={s.min_age_years ?? ""}
+                                                            placeholder="—"
+                                                            aria-label={`${s.name}: edad mínima en años (vacío = sin límite)`}
+                                                            class="glass-input w-20 px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[#2F5D50]/20 outline-none"
+                                                        />
+                                                        <span class="text-sm text-gray-500">años</span>
+                                                    </label>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <div class="flex items-center justify-end gap-3 mt-4">
+                                            <span id="pendienteServicios" class="hidden text-xs font-semibold text-amber-700"></span>
+                                            <button
+                                                type="button"
+                                                id="btnGuardarServicios"
+                                                disabled
+                                                class="glass-button min-h-[44px] px-5 py-2 rounded-xl flex items-center gap-2 text-white bg-[#2F5D50] hover:bg-[#234D20] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg"
+                                            >
+                                                <i class="fa-solid fa-save" aria-hidden="true"></i>
+                                                <span class="font-semibold text-sm">Guardar servicios</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </section>
+
                     </div>
                 </div>
             </main>
@@ -340,6 +635,8 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
     </div>
 
     <script>
+        import { formatearMinutos } from "../utils/duracion";
+
         function toast(mensaje: string, esError = false) {
             const el = document.getElementById("toast");
             if (!el) return;
@@ -475,6 +772,215 @@ const hhmm = (t) => (t ? String(t).substring(0, 5) : "");
                         }
                     });
                 });
+        });
+
+        // ---------------- Agenda en línea ----------------
+        // Los `name` de los campos son los de la API (PUT /AgendaEnLinea/...): el cuerpo se
+        // arma leyendo el formulario, sin mapear campo por campo.
+        const CAMPOS_REGLAS = [
+            "min_notice_minutes",
+            "max_days_ahead",
+            "change_deadline_minutes",
+            "max_future_appointments",
+            "hold_minutes",
+        ] as const;
+
+        type Reglas = { is_enabled: boolean } & Record<(typeof CAMPOS_REGLAS)[number], number>;
+
+        interface ReglaServicio {
+            bookable_online: boolean;
+            for_new_patients: boolean;
+            min_age_years: number | null;
+        }
+
+        const leerError = async (res: Response, alternativo: string) => {
+            const cuerpo = await res.json().catch(() => ({}) as any);
+            return { mensaje: (cuerpo.error as string) || alternativo, campo: cuerpo.field as string | undefined };
+        };
+
+        function leerReglas(form: HTMLFormElement): Reglas {
+            const campo = (nombre: string) => form.elements.namedItem(nombre) as HTMLInputElement | HTMLSelectElement;
+            const numericos = Object.fromEntries(CAMPOS_REGLAS.map((n) => [n, Number(campo(n).value)]));
+            return { is_enabled: (campo("is_enabled") as HTMLInputElement).checked, ...numericos } as Reglas;
+        }
+
+        function resumenReglas(r: Reglas): string {
+            const desde = r.min_notice_minutes === 0
+                ? "desde este momento"
+                : `con al menos ${formatearMinutos(r.min_notice_minutes)} de anticipación`;
+            const cambio = r.change_deadline_minutes === 0
+                ? "hasta que empiece su cita"
+                : `hasta ${formatearMinutos(r.change_deadline_minutes)} antes de su cita`;
+            const citas = `${r.max_future_appointments} ${r.max_future_appointments === 1 ? "cita pendiente" : "citas pendientes"}`;
+            const reglasTexto = `agenda ${desde} y hasta ${r.max_days_ahead} días adelante; cambia o cancela ${cambio}; `
+                + `puede tener hasta ${citas}, y al elegir una hora se le aparta ${formatearMinutos(r.hold_minutes)} para terminar.`;
+            return r.is_enabled ? `${reglasTexto.charAt(0).toUpperCase()}${reglasTexto.slice(1)}` : `El enlace está apagado: nadie puede agendar en línea. Al encenderlo, ${reglasTexto}`;
+        }
+
+        function pintarEstadoEnlace(encendido: boolean) {
+            const el = document.getElementById("estadoEnlace");
+            if (!el) return;
+            el.dataset.encendido = String(encendido);
+            el.className = `self-start sm:self-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold ${
+                encendido ? "bg-[#2F5D50]/10 text-[#2F5D50]" : "bg-gray-200 text-gray-700"
+            }`;
+            el.innerHTML = encendido
+                ? '<i class="fas fa-circle-check" aria-hidden="true"></i> Encendido'
+                : '<i class="fas fa-circle-pause" aria-hidden="true"></i> Apagado';
+        }
+
+        // En el navegador y no en el servidor: así sale en la hora local de la clínica sin
+        // fijar una zona horaria en el código.
+        function pintarFechaModificacion(iso: string) {
+            const fecha = document.getElementById("fechaModificacionReglas");
+            if (!fecha || !iso) return;
+            fecha.setAttribute("datetime", iso);
+            fecha.textContent = new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+        }
+
+        function pintarAutorModificacion(autor: string | null) {
+            const el = document.getElementById("autorModificacionReglas");
+            if (el) el.textContent = autor ? ` · ${autor}` : "";
+        }
+
+        function iniciarReglas(form: HTMLFormElement) {
+            const btnGuardar = document.getElementById("btnGuardarReglas") as HTMLButtonElement;
+            const pendiente = document.getElementById("pendienteReglas");
+            const resumen = document.getElementById("resumenAgendaEnLinea");
+            const textoInterruptor = document.getElementById("textoInterruptorEnlace");
+            let guardadas = JSON.stringify(leerReglas(form));
+
+            const refrescar = () => {
+                const actuales = leerReglas(form);
+                const hayCambios = JSON.stringify(actuales) !== guardadas;
+                btnGuardar.disabled = !hayCambios;
+                pendiente?.classList.toggle("hidden", !hayCambios);
+                if (textoInterruptor) textoInterruptor.textContent = actuales.is_enabled ? "Encendido" : "Apagado";
+                if (resumen) resumen.textContent = form.checkValidity()
+                    ? resumenReglas(actuales)
+                    : "revisa los valores marcados.";
+            };
+
+            form.addEventListener("input", refrescar);
+            form.addEventListener("change", refrescar);
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                if (!form.reportValidity()) return;
+                btnGuardar.disabled = true;
+                try {
+                    const res = await fetch("/api/v1/AgendaEnLinea/configuracion", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(leerReglas(form)),
+                    });
+                    if (!res.ok) {
+                        const { mensaje, campo } = await leerError(res, "No se pudieron guardar las reglas");
+                        toast(mensaje, true);
+                        if (campo) (form.elements.namedItem(campo) as HTMLElement | null)?.focus();
+                        return;
+                    }
+                    const guardado = await res.json();
+                    guardadas = JSON.stringify(leerReglas(form));
+                    pintarEstadoEnlace(guardado.is_enabled);
+                    pintarFechaModificacion(guardado.updated_at);
+                    pintarAutorModificacion(guardado.updated_by_name);
+                    toast(guardado.is_enabled ? "Reglas guardadas · enlace encendido" : "Reglas guardadas · enlace apagado");
+                } catch {
+                    toast("Error de conexión al guardar las reglas", true);
+                } finally {
+                    refrescar();
+                }
+            });
+
+            pintarFechaModificacion(document.getElementById("fechaModificacionReglas")?.getAttribute("datetime") ?? "");
+            refrescar();
+        }
+
+        function leerServicio(fila: HTMLElement): ReglaServicio {
+            const campo = (nombre: string) => fila.querySelector(`[name="${nombre}"]`) as HTMLInputElement;
+            const edad = campo("min_age_years").value.trim();
+            return {
+                bookable_online: campo("bookable_online").checked,
+                for_new_patients: campo("for_new_patients").checked,
+                min_age_years: edad === "" ? null : Number(edad),
+            };
+        }
+
+        function iniciarServicios(lista: HTMLElement) {
+            const btnGuardar = document.getElementById("btnGuardarServicios") as HTMLButtonElement;
+            const pendiente = document.getElementById("pendienteServicios");
+            const filas = [...lista.querySelectorAll<HTMLElement>("[data-servicio]")];
+            const guardadas = new Map(filas.map((f) => [f, JSON.stringify(leerServicio(f))]));
+
+            // "Pacientes nuevos" no aplica a un servicio que no se agenda en línea.
+            const sincronizarFila = (fila: HTMLElement) => {
+                const enLinea = (fila.querySelector('[name="bookable_online"]') as HTMLInputElement).checked;
+                (fila.querySelector('[name="for_new_patients"]') as HTMLInputElement).disabled = !enLinea;
+            };
+
+            const filasConCambios = () => filas.filter((f) => JSON.stringify(leerServicio(f)) !== guardadas.get(f));
+
+            const refrescar = () => {
+                const cambios = filasConCambios().length;
+                btnGuardar.disabled = cambios === 0;
+                if (pendiente) {
+                    pendiente.textContent = cambios === 1 ? "1 servicio sin guardar" : `${cambios} servicios sin guardar`;
+                    pendiente.classList.toggle("hidden", cambios === 0);
+                }
+            };
+
+            filas.forEach((fila) => {
+                sincronizarFila(fila);
+                fila.addEventListener("input", refrescar);
+                fila.addEventListener("change", () => {
+                    sincronizarFila(fila);
+                    refrescar();
+                });
+            });
+
+            btnGuardar.addEventListener("click", async () => {
+                const pendientes = filasConCambios();
+                const invalida = pendientes.find((f) => !(f.querySelector('[name="min_age_years"]') as HTMLInputElement).reportValidity());
+                if (invalida) return;
+
+                btnGuardar.disabled = true;
+                const errores: string[] = [];
+                // En serie: son pocos servicios y así un error no deja guardados a medias sin saber cuáles.
+                for (const fila of pendientes) {
+                    try {
+                        const res = await fetch(`/api/v1/AgendaEnLinea/servicios/${fila.dataset.servicio}`, {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(leerServicio(fila)),
+                        });
+                        if (res.ok) {
+                            guardadas.set(fila, JSON.stringify(leerServicio(fila)));
+                            fila.removeAttribute("aria-invalid");
+                            fila.classList.remove("ring-2", "ring-red-400");
+                        } else {
+                            const { mensaje } = await leerError(res, "no se pudo guardar");
+                            errores.push(`${fila.dataset.nombre}: ${mensaje}`);
+                            fila.setAttribute("aria-invalid", "true");
+                            fila.classList.add("ring-2", "ring-red-400");
+                        }
+                    } catch {
+                        errores.push(`${fila.dataset.nombre}: error de conexión`);
+                    }
+                }
+                toast(errores.length === 0 ? "Servicios guardados" : errores.join(" · "), errores.length > 0);
+                refrescar();
+            });
+
+            refrescar();
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const form = document.getElementById("formAgendaEnLinea") as HTMLFormElement | null;
+            if (form) iniciarReglas(form);
+            const lista = document.getElementById("listaServicios");
+            if (lista) iniciarServicios(lista);
+            const estado = document.getElementById("estadoEnlace");
+            if (estado) pintarEstadoEnlace(estado.dataset.encendido === "true");
         });
     </script>
 </Layout>
