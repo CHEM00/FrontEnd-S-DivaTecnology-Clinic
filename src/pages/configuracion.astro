@@ -84,7 +84,20 @@ try {
 const OPCIONES_ANTICIPACION_MIN = [0, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320];
 const OPCIONES_LIMITE_CAMBIO_MIN = [0, 60, 120, 180, 360, 720, 1440, 2880];
 
-const opcionesMinutos = (presets, actual, rango, etiquetaCero) =>
+// Formas de GET /AgendaEnLinea/configuracion (OnlineBookingSettingsDTO.ts en la API).
+interface RangoNumerico {
+    min: number;
+    max: number;
+}
+interface ReglaServicio {
+    idservice: number;
+    name: string;
+    bookable_online: boolean;
+    for_new_patients: boolean;
+    min_age_years: number | null;
+}
+
+const opcionesMinutos = (presets: number[], actual: number, rango: RangoNumerico, etiquetaCero: string) =>
     [...new Set([...presets.filter((v) => v >= rango.min && v <= rango.max), actual])]
         .sort((a, b) => a - b)
         .map((valor) => ({ valor, etiqueta: valor === 0 ? etiquetaCero : formatearMinutos(valor) }));
@@ -556,7 +569,7 @@ const claseCampo =
                                             y marca los que puede pedir un paciente nuevo. Sin edad mínima, cualquier paciente puede agendarlo.
                                         </p>
                                         <ul id="listaServicios" class="space-y-3">
-                                            {agendaEnLinea.services.map((s) => (
+                                            {agendaEnLinea.services.map((s: ReglaServicio) => (
                                                 <li
                                                     data-servicio={s.idservice}
                                                     data-nombre={s.name}
