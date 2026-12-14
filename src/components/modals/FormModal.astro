@@ -83,10 +83,19 @@ const positionClasses = {
         </form>
       </div>
 
-      <!-- Footer -->
+      <!-- Footer: el error va aquí (siempre visible), ver utils/formModalError.ts -->
       <div
-        class="flex justify-end gap-2 sm:gap-3 px-4 sm:px-6 py-4 border-t border-[#2F5D50]/10 bg-white/40 flex-shrink-0"
+        class="flex flex-col gap-3 px-4 sm:px-6 py-4 border-t border-[#2F5D50]/10 bg-white/40 flex-shrink-0"
       >
+        <p
+          data-form-error
+          role="alert"
+          class="hidden m-0 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+        >
+          <i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>
+          <span data-form-error-text></span>
+        </p>
+        <div class="flex justify-end gap-2 sm:gap-3">
         <button
           type="button"
           class="px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl border border-gray-300 text-gray-700 text-sm sm:text-base font-medium hover:bg-gray-50 transition-all"
@@ -101,10 +110,16 @@ const positionClasses = {
         >
           {submitText}
         </button>
+        </div>
       </div>
     </div>
   </div>
 </div>
+
+<script>
+  import { installFormModalErrors } from "../../utils/formModalError";
+  installFormModalErrors();
+</script>
 
 <script define:vars={{ id }}>
   // Scroll Lock Logic
@@ -118,6 +133,8 @@ const positionClasses = {
         ) {
           if (!modal.classList.contains("hidden")) {
             document.body.style.overflow = "hidden";
+            // Al abrir, sin el error del intento anterior.
+            modal.querySelector("[data-form-error]")?.classList.add("hidden");
           } else {
             // Only remove if no other modals are open (simple check)
             const openModals = document.querySelectorAll(

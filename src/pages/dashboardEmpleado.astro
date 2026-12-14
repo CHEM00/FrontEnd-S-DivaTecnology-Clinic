@@ -1524,6 +1524,13 @@ try {
                     }, 0);
                 });
 
+                // Con el formulario abierto, el error va dentro de él; si ya se cerró, alert.
+                const mostrarErrorCita = (mensaje: string) => {
+                    if (!window.mostrarErrorFormulario("modalAgregarCita", mensaje)) {
+                        alert(mensaje);
+                    }
+                };
+
                 formAgregarCita.addEventListener("submit", async (e) => {
                     e.preventDefault();
 
@@ -1866,11 +1873,11 @@ try {
                             }
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            alert(err.error || "Error al procesar la cita");
+                            mostrarErrorCita(err.error || "Error al procesar la cita");
                         }
                     } catch (error) {
                         console.error(error);
-                        alert("Error de conexión");
+                        mostrarErrorCita("Error de conexión");
                     } finally {
                         delete formAgregarCita.dataset.submitting;
                         if (submitBtn) {

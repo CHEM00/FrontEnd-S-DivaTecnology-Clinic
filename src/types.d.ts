@@ -10,6 +10,9 @@ declare global {
         escribirHoraCampo: (campo: HTMLInputElement | HTMLSelectElement | null, hora24?: string | null) => void;
         leerHoraCampo: (campo: HTMLInputElement | HTMLSelectElement | null) => string;
         horasHorarioExtendido: () => string[];
+        /** Error en el pie de un FormModal abierto; false si el modal no está abierto. */
+        mostrarErrorFormulario: (modalId: string, mensaje: string) => boolean;
+        limpiarErrorFormulario: (modalId: string) => void;
     }
 
     interface Paciente {

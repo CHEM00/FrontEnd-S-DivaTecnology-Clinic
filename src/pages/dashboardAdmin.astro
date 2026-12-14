@@ -1817,7 +1817,9 @@ try {
 						}
 					} catch (e) {
 						console.error(e);
-						alert("Error: " + e.message);
+						if (!window.mostrarErrorFormulario("modalAgregarCita", e.message)) {
+							alert(e.message);
+						}
 					} finally {
 						setTimeout(() => {
 							if (submitBtnCita) {
