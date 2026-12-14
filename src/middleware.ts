@@ -66,6 +66,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
             return redirect(practicanteHome);
         }
 
+        // Reordenar fisios: solo Administrador (1) y Fisio (3), igual que la API /Reordenar.
+        const reorderRoute = "/reordenar";
+        const reorderRoles = [1, 3];
+        if (path.startsWith(reorderRoute) && !reorderRoles.includes(userRole)) {
+            return redirect(userRole === 2 ? "/dashboardAdmin" : "/");
+        }
+
         // Rutas de Administrador (Rol 2)
         const adminRoutes = ["/dashboardAdmin", "/configuracion", "/Empleado", "/Agenda", "/HistorialCita", "/Paciente", "/ProductoServicio", "/Roles", "/RolesPermiso", "/Permisos", "/GestionHorarios"];
 
