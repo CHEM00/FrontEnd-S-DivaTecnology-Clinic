@@ -95,6 +95,7 @@ interface ReglaServicio {
     bookable_online: boolean;
     for_new_patients: boolean;
     min_age_years: number | null;
+    display_order: number | null;
 }
 
 const opcionesMinutos = (presets: number[], actual: number, rango: RangoNumerico, etiquetaCero: string) =>
@@ -567,15 +568,34 @@ const claseCampo =
                                         <p class="text-sm text-gray-600 mb-4 max-w-3xl">
                                             Apaga los que no deben agendarse en línea (por ejemplo, las promociones para 2 personas)
                                             y marca los que puede pedir un paciente nuevo. Sin edad mínima, cualquier paciente puede agendarlo.
+                                            Con <b>Orden</b> decides cuáles salen primero en la agenda en línea: el 1 va arriba; los que no
+                                            tienen número van al final, en orden alfabético. La lista queda en ese mismo orden al guardar.
                                         </p>
                                         <ul id="listaServicios" class="space-y-3">
                                             {agendaEnLinea.services.map((s: ReglaServicio) => (
                                                 <li
                                                     data-servicio={s.idservice}
                                                     data-nombre={s.name}
-                                                    class="p-4 rounded-2xl bg-white/50 border border-white/60 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto_11rem] md:items-center md:gap-6"
+                                                    class="p-4 rounded-2xl bg-white/50 border border-white/60 flex flex-col gap-3"
                                                 >
                                                     <span class="font-bold text-gray-800">{s.name}</span>
+                                                    {/* Los controles van debajo del nombre: con cuatro no caben en una fila
+                                                        junto a nombres largos dentro del panel de configuración. */}
+                                                    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                                                    <label class="flex items-center gap-2">
+                                                        <span class="text-sm text-gray-700 whitespace-nowrap">Orden</span>
+                                                        <input
+                                                            type="number"
+                                                            inputmode="numeric"
+                                                            name="display_order"
+                                                            min={limites.display_order.min}
+                                                            max={limites.display_order.max}
+                                                            value={s.display_order ?? ""}
+                                                            placeholder="—"
+                                                            aria-label={`${s.name}: orden en la agenda en línea (vacío = al final)`}
+                                                            class="glass-input w-20 px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[#2F5D50]/20 outline-none disabled:opacity-40"
+                                                        />
+                                                    </label>
                                                     <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
                                                         <input
                                                             type="checkbox"
@@ -615,6 +635,7 @@ const claseCampo =
                                                         />
                                                         <span class="text-sm text-gray-500">años</span>
                                                     </label>
+                                                    </div>
                                                 </li>
                                             ))}
                                         </ul>
@@ -804,6 +825,7 @@ const claseCampo =
             bookable_online: boolean;
             for_new_patients: boolean;
             min_age_years: number | null;
+            display_order: number | null;
         }
 
         const leerError = async (res: Response, alternativo: string) => {
@@ -911,11 +933,15 @@ const claseCampo =
 
         function leerServicio(fila: HTMLElement): ReglaServicio {
             const campo = (nombre: string) => fila.querySelector(`[name="${nombre}"]`) as HTMLInputElement;
-            const edad = campo("min_age_years").value.trim();
+            const numeroOVacio = (nombre: string) => {
+                const valor = campo(nombre).value.trim();
+                return valor === "" ? null : Number(valor);
+            };
             return {
                 bookable_online: campo("bookable_online").checked,
                 for_new_patients: campo("for_new_patients").checked,
-                min_age_years: edad === "" ? null : Number(edad),
+                min_age_years: numeroOVacio("min_age_years"),
+                display_order: numeroOVacio("display_order"),
             };
         }
 
@@ -925,10 +951,28 @@ const claseCampo =
             const filas = [...lista.querySelectorAll<HTMLElement>("[data-servicio]")];
             const guardadas = new Map(filas.map((f) => [f, JSON.stringify(leerServicio(f))]));
 
-            // "Pacientes nuevos" no aplica a un servicio que no se agenda en línea.
+            // "Pacientes nuevos" y "Orden" no aplican a un servicio que no se agenda en línea.
             const sincronizarFila = (fila: HTMLElement) => {
                 const enLinea = (fila.querySelector('[name="bookable_online"]') as HTMLInputElement).checked;
                 (fila.querySelector('[name="for_new_patients"]') as HTMLInputElement).disabled = !enLinea;
+                (fila.querySelector('[name="display_order"]') as HTMLInputElement).disabled = !enLinea;
+            };
+
+            // El orden exacto lo decide la API (número y luego nombre): se pide otra vez y las filas
+            // se acomodan igual que las ve el paciente.
+            const reordenarFilas = async () => {
+                try {
+                    const res = await fetch("/api/v1/AgendaEnLinea/configuracion");
+                    if (!res.ok) return;
+                    const { services } = (await res.json()) as { services: Array<{ idservice: number }> };
+                    const porId = new Map(filas.map((f) => [Number(f.dataset.servicio), f]));
+                    for (const { idservice } of services) {
+                        const fila = porId.get(idservice);
+                        if (fila) lista.appendChild(fila);
+                    }
+                } catch {
+                    // Sin conexión: el orden nuevo se ve al recargar.
+                }
             };
 
             const filasConCambios = () => filas.filter((f) => JSON.stringify(leerServicio(f)) !== guardadas.get(f));
@@ -953,7 +997,9 @@ const claseCampo =
 
             btnGuardar.addEventListener("click", async () => {
                 const pendientes = filasConCambios();
-                const invalida = pendientes.find((f) => !(f.querySelector('[name="min_age_years"]') as HTMLInputElement).reportValidity());
+                const invalida = pendientes.find((f) =>
+                    ["min_age_years", "display_order"].some((nombre) => !(f.querySelector(`[name="${nombre}"]`) as HTMLInputElement).reportValidity()),
+                );
                 if (invalida) return;
 
                 btnGuardar.disabled = true;
@@ -981,6 +1027,7 @@ const claseCampo =
                     }
                 }
                 toast(errores.length === 0 ? "Servicios guardados" : errores.join(" · "), errores.length > 0);
+                if (errores.length < pendientes.length) await reordenarFilas();
                 refrescar();
             });
 
