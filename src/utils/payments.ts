@@ -59,15 +59,6 @@ export const formatMoney = (value: number): string => currency.format(value);
 export const toCents = (value: number | string): number => Math.round(Number(value) * 100);
 export const fromCents = (cents: number): number => cents / 100;
 
-export function escapeHtml(value: unknown): string {
-    return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-}
-
 // Mensaje del API ({ error }) o uno genérico si la respuesta no trae cuerpo JSON.
 export async function readApiError(res: Response, fallback: string): Promise<string> {
     try {

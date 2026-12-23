@@ -136,7 +136,6 @@ const { paymentTypes, canVoid } = Astro.props;
 	import {
 		PAYMENTS_OPEN_EVENT,
 		PAYMENTS_UPDATED_EVENT,
-		escapeHtml,
 		formatMoney,
 		methodDotClass,
 		readApiError,
@@ -145,6 +144,7 @@ const { paymentTypes, canVoid } = Astro.props;
 		type PaymentRecord,
 		type PaymentsOpenDetail,
 	} from "../../utils/payments";
+	import { escapeHtml } from "../../utils/html";
 
 	const NOTICE_STYLES = {
 		overpaid: "border-red-200 bg-red-50 text-red-800",

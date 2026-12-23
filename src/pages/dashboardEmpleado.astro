@@ -16,6 +16,7 @@ if (!currentUser) {
 const userName = `${currentUser.firstname} ${currentUser.lastname}`;
 import { SERVER_BACKEND_URL } from "../config";
 import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
+import { toInlineJson } from "../utils/html";
 const userId = currentUser.id;
 
 const backendUrl = SERVER_BACKEND_URL;
@@ -1021,6 +1022,7 @@ try {
     <!-- MAIN SCRIPT -->
     <script>
         import { generateConsentPDF } from "../utils/ConsentPDFGenerator";
+        import { escapeHtml } from "../utils/html";
 
         // Types
         interface Appointment {
@@ -4782,7 +4784,7 @@ try {
                                     ${p.firstname} ${p.lastname} ${p.motherlastname || ""}
                                     ${p.havepackage ? '<span class="px-1.5 py-0.5 bg-purple-100 text-purple-700 text-[10px] rounded-full border border-purple-200"><i class="fa-solid fa-box-open mr-1"></i>Paquete</span>' : ""}
                                 </div>
-                                <div class="text-xs text-gray-500">${p.email || "Sin email"}</div>
+                                <div class="text-xs text-gray-500">${escapeHtml(p.email || "Sin email")}</div>
                             </div>
                         `,
                             )
@@ -5327,8 +5329,8 @@ try {
     </script>
 
     <!-- Injection Script -->
-    <script define:vars={{ pacientes, empleados, paquetes }}>
-        window.pacientesData = pacientes;
+    <script define:vars={{ pacientesJson: toInlineJson(pacientes), empleados, paquetes }}>
+        window.pacientesData = JSON.parse(pacientesJson);
         window.empleadosData = empleados;
         window.paquetesData = paquetes;
     </script>

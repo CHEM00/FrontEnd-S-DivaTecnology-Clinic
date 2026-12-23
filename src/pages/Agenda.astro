@@ -19,6 +19,7 @@ interface Paquete {
 
 import { SERVER_BACKEND_URL } from "../config";
 import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
+import { toInlineJson } from "../utils/html";
 
 const backendUrl = SERVER_BACKEND_URL;
 const token = Astro.cookies.get("auth_token")?.value;
@@ -620,8 +621,8 @@ try {
     </FormModal>
 
     <!-- Scripts del Cliente -->
-    <script define:vars={{ pacientes, paquetes, servicios }}>
-        window.pacientesData = pacientes;
+    <script define:vars={{ pacientesJson: toInlineJson(pacientes), paquetes, servicios }}>
+        window.pacientesData = JSON.parse(pacientesJson);
         window.paquetesData = paquetes;
         window.serviciosData = servicios;
     </script>

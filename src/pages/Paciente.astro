@@ -26,6 +26,7 @@ let pacientes: Paciente[] = [];
 let error = "";
 
 import { SERVER_BACKEND_URL, PUBLIC_IMAGE_BASE_URL } from "../config";
+import { toInlineJson } from "../utils/html";
 const backendUrl = SERVER_BACKEND_URL;
 const token = Astro.cookies.get("auth_token")?.value;
 const headers = {
@@ -658,11 +659,11 @@ try {
 	</div>
 </div>
 
-<script define:vars={{ pacientes, SERVER_BACKEND_URL, PUBLIC_IMAGE_BASE_URL }}>
+<script define:vars={{ pacientesJson: toInlineJson(pacientes), SERVER_BACKEND_URL, PUBLIC_IMAGE_BASE_URL }}>
 	const backendUrl = SERVER_BACKEND_URL;
 	const imageBaseUrl = PUBLIC_IMAGE_BASE_URL;
 	// --- Estado Global ---
-	let allData = pacientes || [];
+	let allData = JSON.parse(pacientesJson) || [];
 	let filteredData = [...allData];
 	let currentPage = 1;
 	let rowsPerPage = 10;
@@ -761,7 +762,7 @@ try {
 								${p.firstname} ${p.motherlastname} ${p.lastname}
 							</div>
 							<div class="text-sm text-gray-500 md:hidden">
-								${p.email}
+								${escapeHtml(p.email || "Sin email")}
 							</div>
 						</div>
 					</div>
@@ -770,7 +771,7 @@ try {
 					<div class="flex flex-col gap-0.5">
 						<span class="text-sm text-gray-700 font-medium flex items-center gap-1.5">
 							<i class="fa-regular fa-envelope text-[#2F5D50]/60 text-xs"></i>
-							${p.email}
+							${escapeHtml(p.email || "Sin email")}
 						</span>
 						<span class="text-xs text-gray-500 flex items-center gap-1.5">
 							<i class="fa-solid fa-phone text-[#2F5D50]/60 text-xs"></i>

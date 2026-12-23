@@ -1,5 +1,6 @@
 import { connectAgendaSocket } from "../agendaSocket";
 import { formatearHora } from "../hora";
+import { escapeHtml } from "../html";
 import { ReorderDraft, occupiesAgenda, toMinutes, type ReorderAppointment, type ReorderDay } from "./reorderModel";
 
 // Pantalla /reordenar (ver reorderModel.ts para las reglas). Se arma sobre el HTML de
@@ -21,9 +22,6 @@ interface ApiError {
     appointment_ids?: number[];
     appointment_id?: number;
 }
-
-const escapeHtml = (value: unknown): string =>
-    String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 
 const hourLabel = (hour: number): string => formatearHora(`${hour}:00`);
 const rangeLabel = (a: { start_time: string; end_time: string }) => `${formatearHora(a.start_time)} – ${formatearHora(a.end_time)}`;

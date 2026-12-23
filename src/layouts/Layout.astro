@@ -18,8 +18,9 @@ import {
 	leerHoraCampo,
 	horasHorarioExtendido,
 } from "../utils/hora";
+import { escapeHtml } from "../utils/html";
 
-const helpersHora = [
+const helpersEnLinea = [
 	`window.HORARIO_EXTENDIDO = ${JSON.stringify(HORARIO_EXTENDIDO)};`,
 	...Object.entries({
 		formatearHora,
@@ -27,6 +28,7 @@ const helpersHora = [
 		escribirHoraCampo,
 		leerHoraCampo,
 		horasHorarioExtendido,
+		escapeHtml,
 	}).map(([nombre, fn]) => `window.${nombre} = ${fn.toString()};`),
 ].join("\n");
 ---
@@ -54,7 +56,7 @@ const helpersHora = [
 		<title>{title || "Clínica"}</title>
 		{description && <meta name="description" content={description} />}
 
-		<script is:inline set:html={helpersHora} />
+		<script is:inline set:html={helpersEnLinea} />
 
 		<!-- GSAP & Axios -->
 		<script

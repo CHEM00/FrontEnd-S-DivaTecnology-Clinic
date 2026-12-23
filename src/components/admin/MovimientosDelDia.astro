@@ -132,7 +132,6 @@ const statusIndicators = [
 		PAYMENT_STATUS_UI,
 		PAYMENTS_OPEN_EVENT,
 		PAYMENTS_UPDATED_EVENT,
-		escapeHtml,
 		formatMoney,
 		fromCents,
 		methodDotClass,
@@ -143,6 +142,7 @@ const statusIndicators = [
 		type PaymentStatus,
 		type PaymentsOpenDetail,
 	} from "../../utils/payments";
+	import { escapeHtml } from "../../utils/html";
 
 	interface MovementRow {
 		appointment_id: number | string;

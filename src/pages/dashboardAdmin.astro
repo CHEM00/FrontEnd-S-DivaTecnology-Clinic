@@ -9,6 +9,7 @@ import PaymentModal from "../components/modals/PaymentModal.astro";
 import MovimientosDelDia from "../components/admin/MovimientosDelDia.astro";
 import { ROLE } from "../utils/roles";
 import type { PaymentType } from "../utils/payments";
+import { toInlineJson } from "../utils/html";
 import { SERVER_BACKEND_URL } from "../config";
 import { HORARIO_EXTENDIDO, formatearRangoHoras } from "../utils/hora";
 const today = new Date().toISOString().split("T")[0];
@@ -601,7 +602,7 @@ try {
 	<!-- Injection Script -->
 	<script
 		define:vars={{
-			pacientes,
+			pacientesJson: toInlineJson(pacientes),
 			empleados,
 			paquetes,
 			servicios,
@@ -609,7 +610,7 @@ try {
 			backendUrl,
 		}}
 	>
-		window.pacientesData = pacientes;
+		window.pacientesData = JSON.parse(pacientesJson);
 		window.empleadosData = empleados;
 		window.paquetesData = paquetes;
 		window.serviciosData = servicios;
@@ -1860,7 +1861,7 @@ try {
                                     ${p.firstname} ${p.lastname} ${p.motherlastname || ""}
                                     ${p.havepackage ? '<span class="px-1.5 py-0.5 bg-purple-100 text-purple-700 text-[10px] rounded-full border border-purple-200"><i class="fa-solid fa-box-open mr-1"></i>Paquete</span>' : ""}
                                 </div>
-                                <div class="text-xs text-gray-500">${p.email || "Sin email"}</div>
+                                <div class="text-xs text-gray-500">${escapeHtml(p.email || "Sin email")}</div>
                             </div>
                         `,
 							)
