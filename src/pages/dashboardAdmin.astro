@@ -6,6 +6,7 @@ import TopTag from "../components/TopTag.astro";
 import FormModal from "../components/modals/FormModal.astro";
 import ConfirmModal from "../components/modals/ConfirmModal.astro";
 import PaymentModal from "../components/modals/PaymentModal.astro";
+import PhotoViewerModal from "../components/modals/PhotoViewerModal.astro";
 import MovimientosDelDia from "../components/admin/MovimientosDelDia.astro";
 import { ROLE } from "../utils/roles";
 import type { PaymentType } from "../utils/payments";
@@ -990,40 +991,7 @@ try {
 	</FormModal>
 	<!-- Reschedule Modal -->
 
-	<!-- Photo Modal -->
-	<div
-		id="photoModal"
-		class="fixed inset-0 z-[70] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-		onclick="closePhoto()"
-	>
-		<div
-			class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden"
-			onclick="event.stopPropagation()"
-		>
-			<button
-				onclick="closePhoto()"
-				class="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 text-white hover:bg-black/70 flex items-center justify-center transition-colors z-10"
-			>
-				<i class="fa-solid fa-xmark"></i>
-			</button>
-			<div class="p-4 border-b">
-				<h3
-					id="photoModalTitle"
-					class="text-lg font-bold text-gray-800"
-				>
-					Foto del Paciente
-				</h3>
-			</div>
-			<div class="bg-gray-100 flex items-center justify-center h-96">
-				<img
-					id="photoModalImg"
-					src=""
-					alt="Paciente"
-					class="h-full w-full object-contain"
-				/>
-			</div>
-		</div>
-	</div>
+	<PhotoViewerModal backendUrl={backendUrl} />
 
 	<!-- Modal Historial de Citas del Paciente -->
 	<div
@@ -1927,41 +1895,6 @@ try {
 					container?.classList.add("hidden");
 					if (checkbox) checkbox.checked = false;
 				}
-			};
-
-			// --- Photo Modal ---
-			window.openPhoto = (photo, name) => {
-				const modal = document.getElementById("photoModal");
-				const img = document.getElementById("photoModalImg");
-				const title = document.getElementById("photoModalTitle");
-				if (modal && img) {
-					// Resolver la URL de la foto igual que en la tarjeta (createAppointmentCard)
-					const raw = String(photo || "");
-					let finalUrl;
-					if (!photo || raw.includes("default")) {
-						finalUrl = "/default.png";
-					} else if (raw.startsWith("http")) {
-						finalUrl = raw;
-					} else if (
-						raw.startsWith("uploads") ||
-						raw.startsWith("/uploads")
-					) {
-						finalUrl = `${backendUrl}/${raw.startsWith("/") ? raw.slice(1) : raw}`;
-					} else {
-						finalUrl = `${backendUrl}/uploads/images/${raw}`;
-					}
-					// FIX: antes el ternario calculaba la URL pero nunca se asignaba a img.src
-					img.src = finalUrl;
-					img.onerror = () => {
-						img.onerror = null;
-						img.src = "/default.png";
-					};
-					if (title) title.textContent = name;
-					modal.classList.remove("hidden");
-				}
-			};
-			window.closePhoto = () => {
-				document.getElementById("photoModal")?.classList.add("hidden");
 			};
 
 			// =====================================================================

@@ -4,6 +4,7 @@ import Layout from "../layouts/Layout.astro";
 import NavBar from "../components/NavBar.astro";
 import TopTag from "../components/TopTag.astro";
 import FormModal from "../components/modals/FormModal.astro";
+import PhotoViewerModal from "../components/modals/PhotoViewerModal.astro";
 
 const token = Astro.cookies.get("auth_token")?.value;
 
@@ -4866,49 +4867,6 @@ try {
                 }
             }
 
-            // Photo Modal Logic
-            (window as any).openPhoto = (photo: string, name: string) => {
-                const modal = document.getElementById("photoModal");
-                const img = document.getElementById(
-                    "photoModalImg",
-                ) as HTMLImageElement;
-                const title = document.getElementById("photoModalTitle");
-
-                // Get backendUrl from DOM again
-                const dataEl = document.getElementById("dashboard-data");
-                const backendUrl =
-                    dataEl?.dataset.backendUrl || "http://localhost:3000";
-
-                if (modal && img && title) {
-                    // Same logic as getPhotoUrl
-                    let src = "";
-                    if (!photo || String(photo).includes("default")) {
-                        src = `${backendUrl}/uploads/images/default.png`;
-                    } else if (photo.startsWith("http")) {
-                        src = photo;
-                    } else if (
-                        photo.startsWith("uploads") ||
-                        photo.startsWith("/uploads")
-                    ) {
-                        const cleanPhoto = photo.startsWith("/")
-                            ? photo.substring(1)
-                            : photo;
-                        src = `${backendUrl}/${cleanPhoto}`;
-                    } else {
-                        src = `${backendUrl}/uploads/images/${photo}`;
-                    }
-
-                    img.src = src;
-                    title.textContent = name || "Foto del Paciente";
-                    modal.classList.remove("hidden");
-                }
-            };
-
-            (window as any).closePhoto = () => {
-                const modal = document.getElementById("photoModal");
-                if (modal) modal.classList.add("hidden");
-            };
-
             let latestSlots: any[] = []; // Cache for available slots
             let isManualPhysioSearch = false; // Flag to control auto-assignment behavior
 
@@ -5761,38 +5719,5 @@ try {
         </div>
     </FormModal>
 
-    <!-- Photo Modal -->
-    <div
-        id="photoModal"
-        class="fixed inset-0 z-[70] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-        onclick="closePhoto()"
-    >
-        <div
-            class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden"
-            onclick="event.stopPropagation()"
-        >
-            <button
-                onclick="closePhoto()"
-                class="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 text-white hover:bg-black/70 flex items-center justify-center transition-colors z-10"
-            >
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <div class="p-4 border-b">
-                <h3
-                    id="photoModalTitle"
-                    class="text-lg font-bold text-gray-800"
-                >
-                    Foto del Paciente
-                </h3>
-            </div>
-            <div class="bg-gray-100 flex items-center justify-center h-96">
-                <img
-                    id="photoModalImg"
-                    src=""
-                    alt="Paciente"
-                    class="h-full w-full object-contain"
-                />
-            </div>
-        </div>
-    </div>
+    <PhotoViewerModal backendUrl={backendUrl} />
 </Layout>

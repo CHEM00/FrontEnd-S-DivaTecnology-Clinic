@@ -3,6 +3,7 @@ export const prerender = false;
 import Layout from "../layouts/Layout.astro";
 import NavBar from "../components/NavBar.astro";
 import TopTag from "../components/TopTag.astro";
+import PhotoViewerModal from "../components/modals/PhotoViewerModal.astro";
 
 import { SERVER_BACKEND_URL } from "../config";
 const backendUrl = SERVER_BACKEND_URL;
@@ -653,19 +654,7 @@ const backendUrl = SERVER_BACKEND_URL;
 		</div>
 	</div>
 
-	<!-- Visor de foto ampliada -->
-	<div
-		id="photoViewer"
-		class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6 cursor-zoom-out"
-		onclick="this.classList.add('hidden')"
-	>
-		<img
-			id="photoViewerImg"
-			src=""
-			alt="Foto de la sesión"
-			class="max-w-full max-h-full rounded-2xl shadow-2xl object-contain"
-		/>
-	</div>
+	<PhotoViewerModal backendUrl={backendUrl} />
 
 	<!-- Script Cliente para Paginación y Filtro -->
 	<script define:vars={{ backendUrl }}>
@@ -915,10 +904,7 @@ const backendUrl = SERVER_BACKEND_URL;
 					img.className =
 						"w-full h-28 object-cover rounded-xl border border-gray-100 cursor-zoom-in hover:opacity-90 transition-opacity";
 					img.onclick = () => {
-						document.getElementById("photoViewerImg").src = url;
-						document
-							.getElementById("photoViewer")
-							.classList.remove("hidden");
+						window.openPhoto(url, "Foto de la sesión");
 					};
 					grid.appendChild(img);
 				});
